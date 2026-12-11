@@ -1,7 +1,9 @@
 # XIN 博客
 
+[![CI](https://github.com/vxincode/xin-blog/actions/workflows/ci.yml/badge.svg)](https://github.com/vxincode/xin-blog/actions/workflows/ci.yml)
+
 自托管的个人博客系统：Next.js 全栈应用，自带管理后台、AI 摘要、媒体库、邮件通知和运维面板。
-配套的安卓后台客户端在另一个仓库（`xin-android`），复用同一套 `/api/v1` 接口。
+配套的安卓后台客户端在 [vxincode/xin-android](https://github.com/vxincode/xin-android)，复用同一套 `/api/v1` 接口。
 
 线上实例：<https://xin.lt>
 
