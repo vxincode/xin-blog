@@ -7,6 +7,16 @@
 
 线上实例：<https://xin.lt>
 
+## 截图
+
+| 首页 | 首页（深色） |
+| --- | --- |
+| ![首页](docs/screenshots/home.png) | ![首页深色](docs/screenshots/home-dark.png) |
+
+![文章页](docs/screenshots/post.png)
+
+<img src="docs/screenshots/home-mobile.png" width="300" alt="移动端首页" />
+
 ## 功能
 
 **前台**
