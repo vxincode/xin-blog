@@ -1,0 +1,33 @@
+# dependencies
+node_modules
+
+# next.js
+.next/
+out/
+build/
+next-env.d.ts
+
+# misc
+.DS_Store
+*.pem
+*.tsbuildinfo
+
+# 本机的 npm 镜像配置（registry 之类的设置因网络环境而异，不进版本库）
+.npmrc
+
+# 安卓客户端是独立的仓库（android/ 目录有自己的 git）
+android/
+
+# env
+.env
+.env.local
+.env.*.local
+
+# runtime uploads
+uploads/
+
+# 数据库备份快照（含密码哈希与密钥，绝不能提交）
+backups/
+
+# logs
+npm-debug.log*

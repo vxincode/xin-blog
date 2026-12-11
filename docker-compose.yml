@@ -1,0 +1,175 @@
+# 博客系统：Next.js 应用 + 独立的 PostgreSQL 与 Redis。
+# 使用前：复制 .env.example 为 .env，并修改其中所有 CHANGE_ME。
+# 数据库密码请不要包含 @ : / # % 等字符（会破坏连接串）。
+# 启动：docker compose up -d --build
+#
+# 说明：数据库与 Redis 只在 compose 内部网络暴露，不占用宿主机端口；
+# 应用默认监听宿主机 3000 端口，可用 APP_PORT 修改。
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中设置 POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-blog}
+    volumes:
+      # PostgreSQL 18+ 的镜像要求挂载到 /var/lib/postgresql（数据放在按版本号命名的子目录里）
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blog} -d ${POSTGRES_DB:-blog}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # 对象存储（MinIO，兼容 S3）。后台「设置 → 对象存储」里填入下面的账号即可启用。
+  # 控制台地址：http://localhost:9001 ，API 地址：http://localhost:9000
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?请在 .env 中设置 MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio-data:/data
+    # 只在宿主机回环地址上暴露：应用走 compose 内网访问，外部不需要也不应该直连
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # 开发用：本地 SMTP 测试服务器（不会真的发信）。
+  # 启动：docker compose --profile dev up -d mailpit ，Web 界面：http://localhost:8225
+  # 后台「设置 → 邮件」里填 主机 mailpit（或宿主机 IP）、端口 1125、不启用 SSL 即可。
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: ["dev"]
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1125}:1025"
+      - "${MAILPIT_UI_PORT:-8225}:8025"
+
+  # 每次启动前执行一次：建表迁移 + 确保后台账号存在（不会覆盖已有文章）
+  migrate:
+    build:
+      context: .
+      target: migrate
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-blog}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-blog}
+      REDIS_URL: redis://redis:6379
+      AUTH_SECRET: ${AUTH_SECRET:?请在 .env 中设置 AUTH_SECRET}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请在 .env 中设置 ADMIN_PASSWORD}
+      # 设为 false 时只建后台账号，不写入示例文章 / 说说 / 留言 / 友链
+      SEED_SAMPLE: ${SEED_SAMPLE:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-blog}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-blog}
+      REDIS_URL: redis://redis:6379
+      AUTH_SECRET: ${AUTH_SECRET}
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      AI_AUTO_SUMMARY: ${AI_AUTO_SUMMARY:-true}
+      UPLOAD_DIR: /app/uploads
+      BACKUP_DIR: /app/backups
+      # 对象存储：默认仍写本地磁盘；在后台「设置 → 对象存储」里切换为 MinIO
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      # 容器内固定走 compose 网络里的服务名；宿主机端口由 MINIO_API_PORT 控制
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-blog}
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+      S3_PATH_STYLE: ${S3_PATH_STYLE:-true}
+      S3_AUTO_CREATE_BUCKET: ${S3_AUTO_CREATE_BUCKET:-true}
+      # 邮件：留空时可在后台「设置 → 邮件」里填写
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - uploads:/app/uploads
+      - backups:/app/backups
+    # 只在回环地址上暴露；对外由 Caddy 反向代理（见下面的 tls profile）
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/v1/site >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # HTTPS：Caddy 自动申请并续期 Let's Encrypt 证书。
+  # 启动：docker compose --profile tls up -d --build ，域名填在 .env 的 SITE_DOMAIN / SITE_DOMAIN_WWW
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?请在 .env 中设置 SITE_DOMAIN}
+      SITE_DOMAIN_WWW: ${SITE_DOMAIN_WWW:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  uploads:
+  backups:
+  caddy-data:
+  caddy-config:

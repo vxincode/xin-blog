@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.env
+.env.*
+uploads
+backups
+*.log
+npm-debug.log*
+tsconfig.tsbuildinfo
+AGENTS.md
+android

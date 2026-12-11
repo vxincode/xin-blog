@@ -1,0 +1,20 @@
+# 域名来自环境变量 SITE_DOMAIN / SITE_DOMAIN_WWW（compose 会传进来）。
+# Caddy 会自动申请并续期 Let's Encrypt 证书，需要 80 / 443 端口能从公网访问，域名已解析到本机。
+
+# 只用 HTTP/1.1 与 HTTP/2：国内不少网络对 UDP 443（QUIC）不友好，
+# 浏览器会先卡在 HTTP/3 握手超时上，再回退到 TCP，首屏因此多等好几秒。
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
+# www 跳转到主域名
+{$SITE_DOMAIN_WWW} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}

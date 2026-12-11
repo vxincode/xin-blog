@@ -1,0 +1,609 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * 设计系统：黑白极简的 zinc 色板。
+ * 浅色 / 深色两套变量，组件只引用语义色，不直接写具体颜色。
+ */
+:root {
+  --radius: 0.5rem;
+
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #09090b;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717b;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --destructive: #e40014;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #71717b;
+
+  /* 页面里的细分隔线，比 border 更淡 */
+  --line: color-mix(in oklab, var(--border) 64%, var(--background));
+  /* 列表行 hover 的底色 */
+  --accent-muted: color-mix(in oklab, var(--accent) 20%, transparent);
+  --header-height: calc(var(--spacing) * 14);
+  /* 视口底部渐隐遮罩的高度，页脚末尾留出同样高度 */
+  --fade-bottom-height: calc(var(--spacing) * 24);
+}
+
+.dark {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #18181b;
+  --card-foreground: #fafafa;
+  --popover: #18181b;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #09090b;
+  --secondary: #27272a;
+  --secondary-foreground: #fafafa;
+  --muted: #27272a;
+  --muted-foreground: #9f9fa9;
+  --accent: #27272a;
+  --accent-foreground: #fafafa;
+  --destructive: #bf000f;
+  --border: #27272a;
+  --input: #ffffff26;
+  --ring: #9f9fa9;
+
+  --line: var(--border);
+  --accent-muted: color-mix(in oklab, var(--accent) 50%, transparent);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-line: var(--line);
+  --color-accent-muted: var(--accent-muted);
+
+  --font-sans: var(--font-geist-sans), "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo,
+    Consolas, "Noto Sans CJK SC", monospace;
+  --font-heading: var(--font-sans);
+  --font-handwritten: "Caveat Variable", "Kaiti SC", "STKaiti", "KaiTi", cursive;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --animate-spinner-opacity: spinner-opacity var(--tw-animation-duration, var(--tw-duration, 1s)) linear infinite;
+  @keyframes spinner-opacity {
+  from {
+    opacity: 1;
+    }
+  to {
+    opacity: 0.15;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-padding-top: calc(var(--header-height) + 1rem);
+    -webkit-tap-highlight-color: transparent;
+    /* 始终给滚动条预留位置：页面长短变化、弹窗锁定滚动时，内容都不会左右偏移 */
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    @apply bg-foreground text-background;
+  }
+
+  /* 可点击的元素统一显示小手。组件上显式写了 cursor-* 的（例如拖拽把手、菜单项）以组件为准 */
+  button:not(:disabled),
+  a[href],
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"],
+  [role="button"]:not([aria-disabled="true"]),
+  [role="link"],
+  [role="switch"],
+  [role="tab"],
+  [role="checkbox"],
+  [role="radio"] {
+    cursor: pointer;
+  }
+}
+
+/*
+ * 主题切换过渡（View Transitions）：
+ * 关掉默认的交叉淡入淡出，只让新主题的快照做圆形揭示。
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* 过渡期间不要让页面元素各自播放 CSS 过渡，否则新快照会拍到动画的起点状态 */
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
+}
+
+/*
+ * 上面已经给滚动条预留了位置，弹窗锁定滚动时宽度并不会变，
+ * 所以 react-remove-scroll 注入的「补偿一个滚动条宽度」要清掉，否则内容会左移。
+ * 这条必须放在 @layer 外面并提高优先级，才能压过它注入的 body[data-scroll-locked]。
+ */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* Twemoji 图片：与文字等大并略微下沉 */
+.twemoji {
+  display: inline-block;
+  height: 1em;
+  width: 1em;
+  margin: 0 0.05em 0 0.1em;
+  vertical-align: -0.1em;
+}
+
+/* 快捷键提示：macOS 显示 ⌘，其他系统显示 Ctrl（os-macos 由根布局里的内联脚本添加） */
+.kbd-mac {
+  display: none;
+}
+
+.os-macos .kbd-mac {
+  display: inline;
+}
+
+.os-macos .kbd-win {
+  display: none;
+}
+
+/* ---------- 布局线 ---------- */
+
+/* 贯穿整个视口宽度的水平细线，容器本身带左右边框 */
+@utility screen-line-top {
+  position: relative;
+
+  &::before {
+    content: "";
+    z-index: -1;
+    background-color: var(--line);
+    width: 200vw;
+    height: 1px;
+    position: absolute;
+    top: 0;
+    left: -100vw;
+  }
+}
+
+@utility screen-line-bottom {
+  position: relative;
+
+  &::after {
+    content: "";
+    z-index: -1;
+    background-color: var(--line);
+    width: 200vw;
+    height: 1px;
+    position: absolute;
+    bottom: 0;
+    left: -100vw;
+  }
+}
+
+@utility screen-line-bottom-border {
+  &::after {
+    background-color: var(--border);
+  }
+}
+
+/* 取消某一条屏幕线（相邻处已有分隔条时使用） */
+@utility screen-line-top-none {
+  &::before {
+    content: none;
+  }
+}
+
+@utility screen-line-bottom-none {
+  &::after {
+    content: none;
+  }
+}
+
+@utility screen-dashed-line-top {
+  &::before {
+    background-color: transparent;
+    background-image: linear-gradient(to right, var(--line) 4px, transparent 2px);
+    background-repeat: repeat-x;
+    background-size: 6px 1px;
+  }
+}
+
+/* 斜纹分隔条 */
+@utility stripe-divider {
+  height: calc(var(--spacing) * 8);
+  position: relative;
+
+  &::before {
+    content: "";
+    z-index: -1;
+    --pattern-foreground: color-mix(in oklab, var(--line) 56%, transparent);
+    width: 200vw;
+    height: 100%;
+    position: absolute;
+    left: -100vw;
+    background-image: repeating-linear-gradient(
+      315deg,
+      var(--pattern-foreground) 0,
+      var(--pattern-foreground) 1px,
+      transparent 0,
+      transparent 50%
+    );
+    background-size: 10px 10px;
+  }
+}
+
+/* 图注：Fig. 1 */
+@utility fig-caption {
+  @apply font-mono text-xs text-muted-foreground;
+}
+
+/* 小标签 */
+@utility tag-chip {
+  @apply inline-flex items-center rounded-full border bg-zinc-50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground dark:bg-zinc-900;
+}
+
+/* ---------- 正文排版 ---------- */
+
+@layer components {
+
+.typeset {
+  --typeset-flow: 1.25em;
+  --typeset-leading: 1.75;
+  --typeset-muted: var(--muted-foreground);
+  --typeset-rule: var(--border);
+
+  font-size: 1.125rem;
+  line-height: var(--typeset-leading);
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 48rem) {
+  .typeset {
+    font-size: 1rem;
+  }
+}
+
+.typeset p {
+  margin-block: var(--typeset-flow) 0;
+}
+
+.typeset :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  margin-block-end: 0;
+  scroll-margin-block-start: calc(var(--header-height) + 1rem);
+}
+
+.typeset h1 {
+  margin-block-start: var(--typeset-flow);
+  font-size: 1.75em;
+  line-height: 1.3;
+}
+
+.typeset h2 {
+  margin-block-start: calc(var(--typeset-flow) * 1.4);
+  font-size: 1.25em;
+  line-height: 1.4;
+}
+
+.typeset h3 {
+  margin-block-start: var(--typeset-flow);
+  font-size: 1.125em;
+  line-height: 1.45;
+}
+
+.typeset h4 {
+  margin-block-start: var(--typeset-flow);
+  font-size: 1em;
+  line-height: 1.5;
+}
+
+.typeset :is(h1, h2, h3, h4) code {
+  font-size: 0.9em;
+}
+
+.typeset :is(h1, h2, h3, h4) + * {
+  margin-block-start: 1em;
+}
+
+.typeset a {
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+
+.typeset a:hover {
+  text-decoration-color: currentColor;
+}
+
+.typeset :is(strong, b) {
+  font-weight: 600;
+}
+
+.typeset mark {
+  background-color: #f4ce2366;
+  border-radius: 0.2em;
+  padding: 0.05em 0.15em;
+}
+
+.typeset :is(del, s) {
+  color: var(--typeset-muted);
+  text-decoration: line-through;
+}
+
+.typeset ul {
+  list-style-type: disc;
+}
+
+.typeset ol {
+  list-style-type: decimal;
+}
+
+.typeset :is(ul, ol) {
+  margin-block-start: var(--typeset-flow);
+  padding-inline-start: 1.5em;
+}
+
+.typeset li {
+  margin-block-start: 0.5em;
+  padding-inline-start: 0.4em;
+}
+
+.typeset :is(li > p, li > ul, li > ol) {
+  margin-block-start: 0.5em;
+}
+
+.typeset :is(ul, ol) > li::marker {
+  color: color-mix(in oklab, currentColor 25%, transparent);
+}
+
+.typeset ul.contains-task-list {
+  list-style: none;
+  padding-inline-start: 0.25em;
+}
+
+.typeset li.task-list-item > input[type="checkbox"] {
+  vertical-align: -0.1em;
+  accent-color: var(--primary);
+  margin-inline-end: 0.5em;
+}
+
+.typeset blockquote {
+  border-inline-start: 2px solid var(--typeset-rule);
+  margin-block-start: var(--typeset-flow);
+  margin-inline: 0;
+  padding-inline-start: 1em;
+}
+
+.typeset hr {
+  border: 0;
+  border-block-start: 1px solid var(--typeset-rule);
+  margin-block-start: calc(var(--typeset-flow) * 2.4);
+}
+
+.typeset :not(pre) > code {
+  background-color: var(--muted);
+  font-family: var(--font-mono);
+  border-radius: 0.3em;
+  padding: 0.125em 0.3em;
+  font-size: 0.85em;
+}
+
+.typeset pre {
+  background-color: var(--muted);
+  font-family: var(--font-mono);
+  tab-size: 2;
+  border-radius: var(--radius);
+  margin-block-start: calc(var(--typeset-flow) / 0.875);
+  padding: 0.75em 1em;
+  font-size: 0.875em;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.typeset pre code {
+  background-color: transparent;
+  padding: 0;
+  font-size: inherit;
+}
+
+.typeset kbd {
+  border: 1px solid var(--typeset-rule);
+  border-block-end-width: 2px;
+  border-radius: 0.3em;
+  padding: 0.0625em 0.35em;
+  font-family: inherit;
+  font-size: 0.85em;
+  font-weight: 500;
+}
+
+.typeset :is(img, video) {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  margin-block-start: var(--typeset-flow);
+}
+
+.typeset table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block-start: var(--typeset-flow);
+  font-size: 0.9375em;
+  display: block;
+  overflow-x: auto;
+}
+
+.typeset :is(th, td) {
+  border: 1px solid var(--typeset-rule);
+  padding: 0.4em 0.6em;
+  text-align: left;
+}
+
+.typeset th {
+  background-color: var(--muted);
+  font-weight: 600;
+}
+
+.typeset details {
+  margin-block-start: var(--typeset-flow);
+}
+
+.typeset summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+/* 简介类小字排版：用于首页 About、项目详情 */
+.typeset-description {
+  --typeset-size: 15px;
+  --typeset-leading: 1.6;
+  --typeset-flow: 1em;
+  font-size: var(--typeset-size);
+}
+
+/* 悬停才出现下划线的链接 */
+.link {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+@media (hover: hover) {
+  .link:hover {
+    text-decoration-line: underline;
+  }
+}
+
+/* 始终带淡色下划线的链接：link-underline 由组件库注入的 @utility 提供 */
+
+}
+
+/* 代码高亮（shiki 双主题：浅色 / 深色） */
+[data-rehype-pretty-code-figure] {
+  margin-block-start: calc(var(--typeset-flow) / 0.875);
+}
+
+[data-rehype-pretty-code-figure] pre {
+  margin-block-start: 0;
+}
+
+[data-rehype-pretty-code-title] {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  margin-block-end: 0.375rem;
+}
+
+[data-rehype-pretty-code-figure] figcaption {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  margin-block-end: 0.375rem;
+}
+
+code[data-line-numbers] {
+  counter-reset: line;
+}
+
+code[data-line-numbers] > [data-line]::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 1.5rem;
+  margin-inline-end: 1rem;
+  text-align: right;
+  color: var(--muted-foreground);
+}
+
+[data-highlighted-line] {
+  background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+[data-highlighted-chars] {
+  background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  border-radius: 0.2em;
+  padding: 0.1em 0.2em;
+}
+
+/* shiki 为每个词法单元输出浅色 / 深色两套颜色变量，切换主题时只需换用哪一套。
+   没有定义变量的节点会回退到继承父级颜色。 */
+[data-rehype-pretty-code-figure] span {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style);
+  font-weight: var(--shiki-light-font-weight);
+  text-decoration: var(--shiki-light-text-decoration);
+}
+
+html.dark [data-rehype-pretty-code-figure] span {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style);
+  font-weight: var(--shiki-dark-font-weight);
+  text-decoration: var(--shiki-dark-text-decoration);
+}
+
+/* 隐藏滚动条但保留滚动 */
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+/*
+ ---break---
+ */
+@utility link-underline {
+    @apply underline decoration-current/30 decoration-1 underline-offset-3 transition-colors hover:decoration-current;
+}
